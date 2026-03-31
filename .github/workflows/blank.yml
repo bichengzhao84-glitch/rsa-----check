@@ -1,0 +1,75 @@
+import os
+import zipfile
+
+# 输出压缩包名字
+zip_name = "rsa-monitor.zip"
+
+# 仓库文件内容
+files = {
+    "check.py": """import requests
+
+# ⚠️ 替换为你的 Telegram BOT TOKEN 和 CHAT ID
+BOT_TOKEN = "8798486133:AAHFGMbZeEkfjYN05JIxW0jXGrHm7c_rfxo"
+CHAT_ID = "8509920142"
+
+URL = "https://www.rsa.ie/services/learner-drivers/the-driving-test/book-a-test"
+HEADERS = {"User-Agent": "Mozilla/5.0"}
+
+CENTERS = ["dun laoghaire", "tallaght", "naas"]
+
+def send_telegram(msg):
+    try:
+        requests.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
+            data={"chat_id": CHAT_ID, "text": msg}
+        )
+    except Exception as e:
+        print("Telegram 发送失败:", e)
+
+def check():
+    try:
+        r = requests.get(URL, headers=HEADERS, timeout=10)
+        text = r.text.lower()
+        for center in CENTERS:
+            if center in text and "available" in text:
+                send_telegram(f"🚗 {center.title()} 有驾考位置了！赶紧抢！")
+                print(f"🔥 {center.title()} 有位置！")
+                return
+        print("暂无可用位置")
+    except Exception as e:
+        print("网页访问错误:", e)
+
+if __name__ == "__main__":
+    check()
+""",
+    "requirements.txt": "requests\n",
+    ".github/workflows/check.yml": """name: Dun Laoghaire Monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: 3.10
+      - name: Install dependencies
+        run: pip install requests
+      - name: Run check script
+        run: python check.py
+"""
+}
+
+# 创建 zip 文件
+with zipfile.ZipFile(zip_name, "w", zipfile.ZIP_DEFLATED) as zipf:
+    for path, content in files.items():
+        zipf.writestr(path, content)
+
+print(f"✅ 完成！生成压缩包：{zip_name}")
+print("上传到 GitHub → 新建仓库 → 上传解压后内容 → 启用 Actions 即可自动运行")
